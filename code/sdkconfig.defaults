@@ -57,6 +57,9 @@ CONFIG_ADC_CAL_LUT_ENABLE=needed
 #disable IPV6
 CONFIG_LWIP_IPV6=n
 
+#we don't need this example code
+CONFIG_EXAMPLE_CONNECT_IPV6=n
+
 #Newlib format
 CONFIG_NEWLIB_NANO_FORMAT=y
 
