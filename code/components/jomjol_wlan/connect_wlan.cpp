@@ -1,4 +1,5 @@
 #include "connect_wlan.h"
+#include "ipaddr_helper.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -567,9 +568,12 @@ esp_err_t wifi_init_sta(void)
 		}
      
         esp_netif_dns_info_t dns_info;
-        ip4_addr_t ip;
-        ip.addr = esp_ip4addr_aton(wlan_config.dns.c_str());
-        ip_addr_set_ip4_u32(&dns_info.ip, ip.addr);
+        memset(&dns_info, 0, sizeof(dns_info));
+        retval = StringToIPAddr(wlan_config.dns, dns_info.ip);
+        if (retval != ESP_OK) {
+            LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "Couldn't parse DNS config: Error: "  + std::to_string(retval) + " " + esp_err_to_name(retval));
+            return retval;
+        }
 
         retval = esp_netif_set_dns_info(my_sta, ESP_NETIF_DNS_MAIN, &dns_info);
 		if (retval != ESP_OK) {
