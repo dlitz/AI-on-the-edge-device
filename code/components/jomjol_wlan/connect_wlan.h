@@ -4,9 +4,17 @@
 #define CONNECT_WLAN_H
 
 #include <string>
+#include <vector>
+#include "lwip/ip6_addr.h"
+#include "esp_netif_ip_addr.h"
+
+std::string IP6AddrToString(const ip6_addr_t & lwipAddr);
+std::string IP6AddrToString(const esp_ip6_addr_t & espAddr);
 
 int wifi_init_sta(void);
 std::string* getIPAddress();
+std::vector<std::string> getIP6Addresses();
+std::string getIP6AddressesJson();
 std::string* getSSID();
 int get_WIFI_RSSI();
 std::string* getHostname();

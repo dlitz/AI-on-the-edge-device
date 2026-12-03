@@ -102,6 +102,13 @@ esp_err_t info_get_handler(httpd_req_t *req)
         httpd_resp_sendstr(req, zw->c_str());
         return ESP_OK;        
     }
+    else if (_task.compare("IP6") == 0)
+    {
+        std::string json_result = getIP6AddressesJson();
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, json_result.c_str());
+        return ESP_OK;
+    }
     else if (_task.compare("SSID") == 0)
     {
         std::string *zw;

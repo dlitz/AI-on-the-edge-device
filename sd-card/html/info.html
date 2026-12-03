@@ -129,6 +129,12 @@ table {
 			</td>
 		</tr>
 		<tr>
+			<td>IPv6 Addresses:</td>
+			<td>
+				<output id="IP6-addresses" style="display: block"></output>
+			</td>
+		</tr>
+		<tr>
 			<td>WLAN SSID:</td>	
 			<td>
 				<output id="wlan-ssid"></output>
@@ -353,6 +359,26 @@ Copyright &copy; 2020 - 2024 by <a href="https://github.com/jomjol/AI-on-the-edg
 		xhttp.send();
 	}
 
+	function loadIP6Addresses()
+	{
+		url = getDomainname() + '/info?type=IP6';
+		var xhttp = new XMLHttpRequest();
+		xhttp.onreadystatechange = function() {
+			if (this.readyState == 4 && this.status == 200) {
+				const ip6addrs = JSON.parse(xhttp.response);
+				const outputElement = document.getElementById("IP6-addresses");
+				outputElement.value = "";
+				for (const ip6addr of ip6addrs) {
+					const div = document.createElement("div");
+					div.textContent = ip6addr;
+					outputElement.appendChild(div);
+				}
+			}
+		}
+		xhttp.open("GET", url, true);
+		xhttp.send();
+	}
+
 	function loadWLANSSID() 
 	{
 		url = getDomainname() + '/info?type=SSID';     
@@ -526,6 +552,7 @@ Copyright &copy; 2020 - 2024 by <a href="https://github.com/jomjol/AI-on-the-edg
 		loadHTMLVersion();
 		loadHostname();
 		loadIPAddress();
+		loadIP6Addresses();
 		loadWLANSSID();
 		loadSDCardManufacturer();
 		loadSDCardName();
