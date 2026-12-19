@@ -9,10 +9,14 @@
 #include <vector>
 
 int wifi_init_sta(void);
-std::string* getIPAddress();
-#if CONFIG_LWIP_IPV6
+#if CONFIG_LWIP_IPV4
+const std::string & getIP4Address();
+#endif /* CONFIG_LWIP_IPV4 */
+#ifdef CONFIG_LWIP_IPV6
 std::vector<std::string> getIP6Addresses();
 #endif /* CONFIG_LWIP_IPV6 */
+std::string getPrimaryIPAddress(bool square_brackets = false);
+std::vector<std::string> getIPAddresses();
 std::vector<std::string> getDNSServers();
 const std::string & getSSID();
 std::string getBSSID();

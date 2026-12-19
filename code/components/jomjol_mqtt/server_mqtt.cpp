@@ -163,8 +163,8 @@ bool sendHomeAssistantDiscoveryTopic(std::string group, std::string field,
         "\"name\": \"" + maintopic + "\","  +
         "\"model\": \"Meter Digitizer\","  +
         "\"manufacturer\": \"AI on the Edge Device\","  +
-      "\"sw_version\": \"" + version + "\","  +
-      "\"configuration_url\": \"http://" + *getIPAddress() + "\""  +
+        "\"sw_version\": \"" + version + "\","  +
+        "\"configuration_url\": \"http://" + getPrimaryIPAddress(true) + "\""  +
     "}"  +
     "}";
 
@@ -195,7 +195,7 @@ bool MQTThomeassistantDiscovery(int qos) {
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "CPUtemp",         "CPU Temperature",   "thermometer",              "°C",  "temperature",     "measurement", "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "interval",        "Interval",          "clock-time-eight-outline", "min",  "",               "measurement", "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "IP",              "IP",                "network-outline",           "",    "",               "",            "diagnostic", qos, {});
-    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "IP6",             "IPv6 Addresses",    "network-outline",           "",    "",               "",            "diagnostic", qos, {});
+    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "IPs",             "IP Addresses",    "network-outline",           "",    "",               "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "DNS",             "DNS Addresses",     "network-outline",           "",    "",               "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "status",          "Status",            "list-status",               "",    "",               "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "flowstart",       "Manual Flow Start", "timer-play-outline",        "",    "",               "",            "",           qos, {});
@@ -268,10 +268,10 @@ bool publishSystemData(int qos) {
 
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + std::string(LWT_TOPIC), LWT_CONNECTED, qos, retainFlag); // Publish "connected" to maintopic/connection
 
-    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "IP", *getIPAddress(), qos, retainFlag);
-#if CONFIG_LWIP_IPV6
-    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "IP6", StringVectorToJson(getIP6Addresses()), qos, retainFlag);
-#endif /* CONFIG_LWIP_IPV6 */
+#if CONFIG_LWIP_IPV4
+    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "IP", getPrimaryIPAddress(), qos, retainFlag);
+#endif /* CONFIG_LWIP_IPV4 */
+    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "IPs", StringVectorToJson(getIPAddresses()), qos, retainFlag);
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "DNS", StringVectorToJson(getDNSServers()), qos, retainFlag);
 
     sprintf(tmp_char, "%ld", (long)getUpTime());

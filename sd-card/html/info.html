@@ -123,15 +123,15 @@ table {
 			</td>
 		</tr>
 		<tr>
-			<td>IP Address:</td>	
+			<td>Primary IP Address:</td>
 			<td>
-				<output id="IP-address"></output>
+				<output id="IP-address-primary"></output>
 			</td>
 		</tr>
 		<tr>
-			<td>IPv6 Addresses:</td>
+			<td>IP Addresses:</td>
 			<td>
-				<output id="IP6-addresses" style="display: block"></output>
+				<output id="IP-addresses" style="display: block"></output>
 			</td>
 		</tr>
 		<tr>
@@ -358,31 +358,31 @@ Copyright &copy; 2020 - 2024 by <a href="https://github.com/jomjol/AI-on-the-edg
 		xhttp.send();
 	}
 
-	function loadIPAddress() 
+	function loadPrimaryIPAddress() 
 	{
 		url = getDomainname() + '/info?type=IP';     
 		var xhttp = new XMLHttpRequest();
 		xhttp.onreadystatechange = function() {
 			if (this.readyState == 4 && this.status == 200) {
- 				document.getElementById("IP-address").value = xhttp.response;
+				document.getElementById("IP-address-primary").value = xhttp.response;
 			}
 		}
 		xhttp.open("GET", url, true);
 		xhttp.send();
 	}
 
-	function loadIP6Addresses()
+	function loadIPAddresses()
 	{
-		url = getDomainname() + '/info?type=IP6';
+		url = getDomainname() + '/info?type=IPs';
 		var xhttp = new XMLHttpRequest();
 		xhttp.onreadystatechange = function() {
 			if (this.readyState == 4 && this.status == 200) {
-				const ip6addrs = JSON.parse(xhttp.response);
-				const outputElement = document.getElementById("IP6-addresses");
+				const addrs = JSON.parse(xhttp.response);
+				const outputElement = document.getElementById("IP-addresses");
 				outputElement.value = "";
-				for (const ip6addr of ip6addrs) {
+				for (const addr of addrs) {
 					const div = document.createElement("div");
-					div.textContent = ip6addr;
+					div.textContent = addr;
 					outputElement.appendChild(div);
 				}
 			}
@@ -596,8 +596,8 @@ Copyright &copy; 2020 - 2024 by <a href="https://github.com/jomjol/AI-on-the-edg
 		loadFWBuildTime();
 		loadHTMLVersion();
 		loadHostname();
-		loadIPAddress();
-		loadIP6Addresses();
+		loadPrimaryIPAddress();
+		loadIPAddresses();
 		loadDNSAddresses();
 		loadWLANSSID();
 		loadWLANBSSID();

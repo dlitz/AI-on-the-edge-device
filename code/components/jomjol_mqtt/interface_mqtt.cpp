@@ -1,4 +1,5 @@
 #ifdef ENABLE_MQTT
+#define DEBUG_DETAIL_ON 1       /* DEBUG FIXME */
 #include "interface_mqtt.h"
 
 #include "esp_log.h"

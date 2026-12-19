@@ -420,11 +420,51 @@ void wifiRoamByScanning(void)
 #endif // WLAN_USE_ROAMING_BY_SCANNING
 
 
-std::string* getIPAddress()
+std::string getPrimaryIPAddress(bool square_brackets)
 {
-    return &wlan_config.ipaddress;
+#if CONFIG_LWIP_IPV4
+    if (!wlan_config.ipaddress.empty()) {
+        return wlan_config.ipaddress;
+    }
+#endif /* CONFIG_LWIP_IPV4 */
+
+#if CONFIG_LWIP_IPV6
+    esp_ip6_addr_t ip6addrs[LWIP_IPV6_NUM_ADDRESSES];
+    int count = esp_netif_get_all_ip6(my_sta, ip6addrs);
+
+    esp_ip6_addr_type_t type_priority[] = {
+        ESP_IP6_ADDR_IS_GLOBAL,
+        ESP_IP6_ADDR_IS_UNIQUE_LOCAL,
+        ESP_IP6_ADDR_IS_IPV4_MAPPED_IPV6,
+        ESP_IP6_ADDR_IS_SITE_LOCAL,
+        ESP_IP6_ADDR_IS_LINK_LOCAL,
+        ESP_IP6_ADDR_IS_UNKNOWN     // this should always be last
+    };
+
+    for (const esp_ip6_addr_type_t typ : type_priority) {
+        for (int i = 0; i < count; i++) {
+            esp_ip6_addr & addr = ip6addrs[i];
+            if (esp_netif_ip6_get_addr_type(&addr) == typ || typ == ESP_IP6_ADDR_IS_UNKNOWN) {
+                std::string s = IPAddrToString(addr);
+                if (square_brackets) {
+                    return "[" + s + "]";
+                } else {
+                    return s;
+                }
+            }
+        }
+    }
+#endif /* CONFIG_LWIP_IPV6 */
+
+    LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "getPrimaryIPAddress failed to find an address");
+    return std::string("");
 }
 
+#if CONFIG_LWIP_IPV4
+const std::string & getIP4Address() {
+        return wlan_config.ipaddress;
+}
+#endif /* CONFIG_LWIP_IPV4 */
 
 #if CONFIG_LWIP_IPV6
 std::vector<std::string> getIP6Addresses()
@@ -434,11 +474,31 @@ std::vector<std::string> getIP6Addresses()
     int count = esp_netif_get_all_ip6(my_sta, ip6addrs);
     for (int i = 0; i < count; i++) {
         std::string s = IPAddrToString(ip6addrs[i]);
-        result.push_back(s);
+        if (!s.empty()) {
+            result.push_back(s);
+        }
     }
     return result;
 }
 #endif /* CONFIG_LWIP_IPV6 */
+
+std::vector<std::string> getIPAddresses() {
+    std::vector<std::string> result;
+
+#if CONFIG_LWIP_IPV4
+    auto ip4str = getIP4Address();
+    if (!ip4str.empty()) {
+        result.push_back(ip4str);
+    }
+#endif /* CONFIG_LWIP_IPV4 */
+
+#if CONFIG_LWIP_IPV6
+    std::vector<std::string> ip6strs = getIP6Addresses();
+    std::move(ip6strs.begin(), ip6strs.end(), std::back_inserter(result));
+#endif /* !CONFIG_LWIP_IPV6 */
+
+    return result;
+}
 
 std::vector<std::string> getDNSServers()
 {
@@ -447,7 +507,7 @@ std::vector<std::string> getDNSServers()
         esp_netif_dns_info_t dns_info;
         esp_err_t err = esp_netif_get_dns_info(my_sta, static_cast<esp_netif_dns_type_t>(i), &dns_info);
         if (err != ESP_OK) {
-	    LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "esp_netif_get_dns_info(" + std::to_string(i) + "): Error: " + std::to_string(err) + " " + esp_err_to_name(err));
+            LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "esp_netif_get_dns_info(" + std::to_string(i) + "): Error: " + std::to_string(err) + " " + esp_err_to_name(err));
             continue;
         }
         if (ESP_IP_IS_ANY(dns_info.ip))
@@ -478,6 +538,7 @@ std::string getBSSID()
 }
 
 static void handle_connected() {
+    LogFile.WriteToFile(ESP_LOG_INFO, TAG, "WiFi connected.");
     WIFIConnected = true;
     WIFIReconnectCnt = 0;
 
@@ -559,6 +620,7 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
 			
 		#endif //WLAN_USE_MESH_ROAMING
 	}	
+#if CONFIG_LWIP_IPV4
 	else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) 
 	{
 		ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
@@ -567,6 +629,7 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
 
         handle_connected();
 	}
+#endif /* CONFIG_LWIP_IPV4 */
 #if CONFIG_LWIP_IPV6
     else if (event_base == IP_EVENT && event_id == IP_EVENT_GOT_IP6)
     {
@@ -602,6 +665,7 @@ esp_err_t wifi_init_sta(void)
 	
     my_sta = esp_netif_create_default_wifi_sta();
 
+#if CONFIG_LWIP_IPV4
     if (!wlan_config.ipaddress.empty() && !wlan_config.gateway.empty() && !wlan_config.netmask.empty())
     {
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Manual interface config -> IP: " + wlan_config.ipaddress + ", Gateway: " + 
@@ -622,6 +686,7 @@ esp_err_t wifi_init_sta(void)
 	else {
 		LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Automatic interface config --> Use DHCP service");
 	}
+#endif /* CONFIG_LWIP_IPV4 */
 
 	wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     retval = esp_wifi_init(&cfg);

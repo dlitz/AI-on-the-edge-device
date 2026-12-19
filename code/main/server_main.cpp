@@ -25,6 +25,7 @@
 #include <stdio.h>
 
 #include "Helper.h"
+#include "cjson_cpp.h"
 #include "json_helper.h"
 
 httpd_handle_t server = NULL;   
@@ -100,10 +101,10 @@ esp_err_t info_get_handler(httpd_req_t *req)
     }
     else if (_task.compare("IP") == 0)
     {
-        std::string *zw;
-        zw = getIPAddress();
-        httpd_resp_sendstr(req, zw->c_str());
-        return ESP_OK;        
+        std::string zw = getPrimaryIPAddress();
+        httpd_resp_set_type(req, "text/plain; charset=UTF-8");
+        httpd_resp_sendstr(req, zw.c_str());
+        return ESP_OK;
     }
 #if CONFIG_LWIP_IPV6
     else if (_task.compare("IP6") == 0)
@@ -114,6 +115,13 @@ esp_err_t info_get_handler(httpd_req_t *req)
         return ESP_OK;
     }
 #endif /* CONFIG_LWIP_IPV6 */
+    else if (_task.compare("IPs") == 0)
+    {
+        std::string json_result = StringVectorToJson(getIPAddresses());
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, json_result.c_str());
+        return ESP_OK;
+    }
     else if (_task.compare("DNS") == 0)
     {
         std::string json_result = StringVectorToJson(getDNSServers());
@@ -392,29 +400,31 @@ esp_err_t img_tmp_virtual_handler(httpd_req_t *req)
 
 esp_err_t sysinfo_handler(httpd_req_t *req)
 {
-    std::string zw;
-    std::string cputemp = std::to_string((int)temperatureRead());
-    std::string gitversion = libfive_git_version();
-    std::string buildtime = build_time();
-    std::string gitbranch = libfive_git_branch();
-    std::string gittag = libfive_git_version();
-    std::string gitrevision = libfive_git_revision();
-    std::string htmlversion = getHTMLversion();
-    char freeheapmem[11];
-    sprintf(freeheapmem, "%lu", (long) getESPHeapSize());
-    
-    zw = string("[{") + 
-        "\"firmware\": \"" + gitversion + "\"," +
-        "\"buildtime\": \"" + buildtime + "\"," +
-        "\"gitbranch\": \"" + gitbranch + "\"," +
-        "\"gittag\": \"" + gittag + "\"," +
-        "\"gitrevision\": \"" + gitrevision + "\"," +
-        "\"html\": \"" + htmlversion + "\"," +
-        "\"cputemp\": \"" + cputemp + "\"," +
-        "\"hostname\": \"" + *getHostname() + "\"," +
-        "\"IPv4\": \"" + *getIPAddress() + "\"," +
-        "\"freeHeapMem\": \"" + freeheapmem + "\"" +
-        "}]";
+    JSON_Array ips;
+    for (const std::string & addr : getIPAddresses()) {
+        ips.add_item(addr);
+    }
+
+    JSON_Object jObj;
+    jObj.add_item("firmware", libfive_git_version());
+    jObj.add_item("buildtime", build_time());
+    jObj.add_item("gitbranch", libfive_git_branch());
+    jObj.add_item("gittag", libfive_git_version());
+    jObj.add_item("gitrevision", libfive_git_revision());
+    jObj.add_item("html", getHTMLversion());
+    jObj.add_item("cputemp", std::to_string((int)temperatureRead()));
+    jObj.add_item("hostname", *getHostname());
+#if CONFIG_LWIP_IPV4
+    jObj.add_item("IPv4", getIP4Address());
+#endif /* CONFIG_LWIP_IPV4 */
+    jObj.add_item("PrimaryIP", getPrimaryIPAddress());
+    jObj.add_item("IPAddrs", std::move(ips));
+    jObj.add_item("freeHeapMem", std::to_string(getESPHeapSize()));
+
+    JSON_Array jArr;
+    jArr.add_item_reference(jObj);
+    std::string zw = jArr.PrintUnformatted();
+    jArr.reset();
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, zw.c_str(), zw.length());
