@@ -13,6 +13,7 @@
 #include "time_sntp.h"
 #include "../../include/defines.h"
 #include "basic_auth.h"
+#include "json_helper.h"
 
 
 
@@ -187,10 +188,13 @@ bool MQTThomeassistantDiscovery(int qos) {
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "fwVersion",       "Firmware Version",  "application-outline",      "",    "",                "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "hostname",        "Hostname",          "network-outline",          "",    "",                "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "freeMem",         "Free Memory",       "memory",                   "B",   "",                "measurement", "diagnostic", qos, {});
+    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "wifiBSSID",       "Wi-Fi BSSID",       "wifi",                     "",    "",                "",            "diagnostic", qos, {});
+    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "wifiSSID",        "Wi-Fi SSID",        "wifi",                     "",    "",                "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "wifiRSSI",        "Wi-Fi RSSI",        "wifi",                     "dBm", "signal_strength", "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "CPUtemp",         "CPU Temperature",   "thermometer",              "°C",  "temperature",     "measurement", "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "interval",        "Interval",          "clock-time-eight-outline", "min",  "",               "measurement", "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "IP",              "IP",                "network-outline",           "",    "",               "",            "diagnostic", qos, {});
+    allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "DNS",             "DNS Addresses",     "network-outline",           "",    "",               "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "status",          "Status",            "list-status",               "",    "",               "",            "diagnostic", qos, {});
     allSendsSuccessed |= sendHomeAssistantDiscoveryTopic("",     "flowstart",       "Manual Flow Start", "timer-play-outline",        "",    "",               "",            "",           qos, {});
 
@@ -262,12 +266,16 @@ bool publishSystemData(int qos) {
 
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + std::string(LWT_TOPIC), LWT_CONNECTED, qos, retainFlag); // Publish "connected" to maintopic/connection
 
+    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "DNS", StringVectorToJson(getDNSServers()), qos, retainFlag);
+
     sprintf(tmp_char, "%ld", (long)getUpTime());
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "uptime", std::string(tmp_char), qos, retainFlag);
     
     sprintf(tmp_char, "%lu", (long) getESPHeapSize());
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "freeMem", std::string(tmp_char), qos, retainFlag);
 
+    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "wifiBSSID", getBSSID(), qos, retainFlag);
+    allSendsSuccessed |= MQTTPublish(maintopic + "/" + "wifiSSID", getSSID(), qos, retainFlag);
     sprintf(tmp_char, "%d", get_WIFI_RSSI());
     allSendsSuccessed |= MQTTPublish(maintopic + "/" + "wifiRSSI", std::string(tmp_char), qos, retainFlag);
 

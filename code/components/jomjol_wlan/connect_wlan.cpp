@@ -426,11 +426,42 @@ std::string* getIPAddress()
 }
 
 
-std::string* getSSID()
+std::vector<std::string> getDNSServers()
 {
-    return &wlan_config.ssid;
+    std::vector<std::string> result;
+    for (int i = 0; i < ESP_NETIF_DNS_MAX; i++) {
+        esp_netif_dns_info_t dns_info;
+        esp_err_t err = esp_netif_get_dns_info(my_sta, static_cast<esp_netif_dns_type_t>(i), &dns_info);
+        if (err != ESP_OK) {
+	    LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "esp_netif_get_dns_info(" + std::to_string(i) + "): Error: " + std::to_string(err) + " " + esp_err_to_name(err));
+            continue;
+        }
+        if (ESP_IP_IS_ANY(dns_info.ip))
+            continue;
+        std::string s = IPAddrToString(dns_info.ip);
+        result.push_back(s);
+    }
+    return result;
 }
 
+
+const std::string & getSSID()
+{
+    return wlan_config.ssid;
+}
+
+std::string getBSSID()
+{
+    wifi_ap_record_t ap_info;
+    esp_err_t err = esp_wifi_sta_get_ap_info(&ap_info);
+    if (err != ESP_OK) {
+	if (err != ESP_ERR_WIFI_NOT_CONNECT) {
+            LogFile.WriteToFile(ESP_LOG_WARN, TAG, "unexpected error invoking esp_wifi_sta_get_ap_info: " + std::to_string(err) + " (" + esp_err_to_name(err) + ")");
+        }
+        return std::string("");     // not connected
+    }
+    return BssidToString((const char*)ap_info.bssid);
+}
 
 static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data)
 {

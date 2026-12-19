@@ -4,10 +4,13 @@
 #define CONNECT_WLAN_H
 
 #include <string>
+#include <vector>
 
 int wifi_init_sta(void);
 std::string* getIPAddress();
-std::string* getSSID();
+std::vector<std::string> getDNSServers();
+const std::string & getSSID();
+std::string getBSSID();
 int get_WIFI_RSSI();
 std::string* getHostname();
 
