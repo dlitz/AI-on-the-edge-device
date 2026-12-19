@@ -426,6 +426,20 @@ std::string* getIPAddress()
 }
 
 
+#if CONFIG_LWIP_IPV6
+std::vector<std::string> getIP6Addresses()
+{
+    std::vector<std::string> result;
+    esp_ip6_addr_t ip6addrs[LWIP_IPV6_NUM_ADDRESSES];
+    int count = esp_netif_get_all_ip6(my_sta, ip6addrs);
+    for (int i = 0; i < count; i++) {
+        std::string s = IPAddrToString(ip6addrs[i]);
+        result.push_back(s);
+    }
+    return result;
+}
+#endif /* CONFIG_LWIP_IPV6 */
+
 std::vector<std::string> getDNSServers()
 {
     std::vector<std::string> result;
@@ -462,6 +476,19 @@ std::string getBSSID()
     }
     return BssidToString((const char*)ap_info.bssid);
 }
+
+static void handle_connected() {
+    WIFIConnected = true;
+    WIFIReconnectCnt = 0;
+
+#ifdef ENABLE_MQTT
+    if (getMQTTisEnabled()) {
+        vTaskDelay(5000 / portTICK_PERIOD_MS);
+        MQTT_Init();    // Init when WIFI is getting connected
+    }
+#endif //ENABLE_MQTT
+}
+
 
 static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data)
 {
@@ -516,6 +543,13 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
         LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Connected to: " + wlan_config.ssid + ", RSSI: " + 
 												std::to_string(get_WIFI_RSSI()));
 
+#if CONFIG_LWIP_IPV6
+		esp_err_t retval = esp_netif_create_ip6_linklocal(my_sta);
+		if (retval != ESP_OK) {
+			LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "esp_netif_create_ip6_linklocal: Error: "  + std::to_string(retval));
+		}
+#endif /* CONFIG_LWIP_IPV6 */
+
 		#ifdef WLAN_USE_MESH_ROAMING	
 			printRoamingFeatureSupport();
 
@@ -527,20 +561,28 @@ static void event_handler(void* arg, esp_event_base_t event_base, int32_t event_
 	}	
 	else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) 
 	{
-        WIFIConnected = true;
-		WIFIReconnectCnt = 0;
-
 		ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
         wlan_config.ipaddress = std::string(ip4addr_ntoa((const ip4_addr*) &event->ip_info.ip));
 		LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Assigned IP: " + wlan_config.ipaddress);
 
-		#ifdef ENABLE_MQTT
-            if (getMQTTisEnabled()) {
-                vTaskDelay(5000 / portTICK_PERIOD_MS); 
-                MQTT_Init();    // Init when WIFI is getting connected    
-            }
-        #endif //ENABLE_MQTT   
+        handle_connected();
 	}
+#if CONFIG_LWIP_IPV6
+    else if (event_base == IP_EVENT && event_id == IP_EVENT_GOT_IP6)
+    {
+        ip_event_got_ip6_t *event = (ip_event_got_ip6_t *)event_data;
+        esp_ip6_addr_t & addr = event->ip6_info.ip;
+        esp_ip6_addr_type_t addrType = esp_netif_ip6_get_addr_type(&addr);
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG,
+                "Assigned IPv6 (index " + std::to_string(event->ip_index) +
+                ", type " + std::to_string(addrType) +
+                "): " + IPAddrToString(addr));
+
+        if (!WIFIConnected && addrType != ESP_IP6_ADDR_IS_LINK_LOCAL) {
+            handle_connected();
+        }
+    }
+#endif /* CONFIG_LWIP_IPV6 */
 }
 
 
@@ -626,6 +668,13 @@ esp_err_t wifi_init_sta(void)
 		LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "esp_event_handler_instance_register - GOT_IP: Error: "  + std::to_string(retval));
 		return retval;
 	}
+
+    retval = esp_event_handler_instance_register(IP_EVENT, IP_EVENT_GOT_IP6,
+                                                        &event_handler, NULL, NULL);
+    if (retval != ESP_OK) {
+        LogFile.WriteToFile(ESP_LOG_ERROR, TAG, "esp_event_handler_instance_register - GOT_IP6: Error: "  + std::to_string(retval));
+        return retval;
+    }
 
 	#ifdef WLAN_USE_MESH_ROAMING
 	retval = esp_event_handler_instance_register(WIFI_EVENT, WIFI_EVENT_STA_BSS_RSSI_LOW,

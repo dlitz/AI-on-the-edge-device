@@ -3,11 +3,16 @@
 #ifndef CONNECT_WLAN_H
 #define CONNECT_WLAN_H
 
+#include "sdkconfig.h"
+
 #include <string>
 #include <vector>
 
 int wifi_init_sta(void);
 std::string* getIPAddress();
+#if CONFIG_LWIP_IPV6
+std::vector<std::string> getIP6Addresses();
+#endif /* CONFIG_LWIP_IPV6 */
 std::vector<std::string> getDNSServers();
 const std::string & getSSID();
 std::string getBSSID();

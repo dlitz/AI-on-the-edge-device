@@ -1,5 +1,7 @@
 #include "server_main.h"
 
+#include "sdkconfig.h"
+
 #include <string>
 
 #include "server_help.h"
@@ -103,6 +105,15 @@ esp_err_t info_get_handler(httpd_req_t *req)
         httpd_resp_sendstr(req, zw->c_str());
         return ESP_OK;        
     }
+#if CONFIG_LWIP_IPV6
+    else if (_task.compare("IP6") == 0)
+    {
+        std::string json_result = StringVectorToJson(getIP6Addresses());
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, json_result.c_str());
+        return ESP_OK;
+    }
+#endif /* CONFIG_LWIP_IPV6 */
     else if (_task.compare("DNS") == 0)
     {
         std::string json_result = StringVectorToJson(getDNSServers());
