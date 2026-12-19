@@ -15,6 +15,7 @@
 #include "../../include/defines.h"
 #include "basic_auth.h"
 #include "json_helper.h"
+#include "cjson_cpp.h"
 
 
 
@@ -103,72 +104,79 @@ bool sendHomeAssistantDiscoveryTopic(std::string group, std::string field,
     topicFull = "homeassistant/" + component + "/" + node_id + "/" + configTopic + "/config";
     
     /* See https://www.home-assistant.io/docs/mqtt/discovery/ */
-    payload = string("{")  +
-        "\"~\": \"" + maintopic + "\","  +
-        "\"unique_id\": \"" + maintopic + "-" + configTopic + "\","  +
-        "\"object_id\": \"" + maintopic + "_" + configTopic + "\","  + // Default entity ID; required for HA <= 2025.10
-        "\"default_entity_id\": \"" + component + "." + maintopic + "_" + configTopic + "\"," + // Default entity ID; required in HA >=2026.4
-        "\"name\": \"" + name + "\","  +
-        "\"icon\": \"mdi:" + icon + "\",";        
+    JSON_Object dict;
+    dict.add_item("~", maintopic);
+    dict.add_item("unique_id", maintopic + "-" + configTopic);
+    dict.add_item("object_id", maintopic + "_" + configTopic); // Default entity ID; required for HA <= 2025.10
+    dict.add_item("default_entity_id", component + "." + maintopic + "_" + configTopic);    // Default entity ID; required in HA >=2026.4
+    dict.add_item("name", name);
+    dict.add_item("icon", "mdi:" + icon);
 
     if (group != "") {
         if (field == "problem") { // Special case: Binary sensor which is based on error topic
-            payload += "\"state_topic\": \"~/" + group + "/error\",";
-            payload += "\"value_template\": \"{{ 'OFF' if 'no error' in value else 'ON'}}\",";
+            dict.add_item("state_topic", "~/" + group + "/error");
+            dict.add_item("value_template", "{{ 'OFF' if 'no error' in value else 'ON'}}");
         }
         else {
-            payload += "\"state_topic\": \"~/" + group + "/" + field + "\",";
+            dict.add_item("state_topic", "~/" + group + "/" + field);
         }
     }
     else {
         if (field == "problem") { // Special case: Binary sensor which is based on error topic
-            payload += "\"state_topic\": \"~/error\",";
-            payload += "\"value_template\": \"{{ 'OFF' if 'no error' in value else 'ON'}}\",";
+            dict.add_item("state_topic", "~/error");
+            dict.add_item("value_template", "{{ 'OFF' if 'no error' in value else 'ON'}}");
         }
         else if (field == "flowstart") { // Special case: Button
-            payload += "\"cmd_t\":\"~/ctrl/flow_start\","; // Add command topic
+            dict.add_item("cmd_t", "~/ctrl/flow_start"); // Add command topic
+        }
+        else if (field == "DNS" || field == "IPs") {    // Special case: JSON arrays
+            dict.add_item("state_topic", "~/" + field);
+            dict.add_item("value_template", "{%- if value_json is list -%}\n{%- for item in value_json %}\n{{ item }}\n{%- endfor -%}\n{%- else -%}\nunknown\n{%- endif -%}");
         }
         else {
-            payload += "\"state_topic\": \"~/" + field + "\",";
+            dict.add_item("state_topic", "~/" + field);
         }
     }
 
     if (unit != "") {
-        payload += "\"unit_of_meas\": \"" + unit + "\",";
+        dict.add_item("unit_of_meas", unit);
     }
 
     if (deviceClass != "") {
-        payload += "\"device_class\": \"" + deviceClass + "\",";
+        dict.add_item("device_class", deviceClass);
     }
 
     if (stateClass != "") {
-        payload += "\"state_class\": \"" + stateClass + "\",";
-    } 
-
-    if (entityCategory != "") {
-        payload += "\"entity_category\": \"" + entityCategory + "\",";
-    } 
-
-    if (decimalPrecision.has_value()) {
-        payload += "\"suggested_display_precision\": " + std::to_string(*decimalPrecision) + ",";
+        dict.add_item("state_class", stateClass);
     }
 
-    payload += 
-        "\"availability_topic\": \"~/" + std::string(LWT_TOPIC) + "\","  +
-        "\"payload_available\": \"" + LWT_CONNECTED + "\","  +
-        "\"payload_not_available\": \"" + LWT_DISCONNECTED + "\",";
+    if (entityCategory != "") {
+        dict.add_item("entity_category", entityCategory);
+    }
 
-    payload += string("\"device\": {")  +
-        "\"identifiers\": [\"" + maintopic + "\"],"  +
-        "\"name\": \"" + maintopic + "\","  +
-        "\"model\": \"Meter Digitizer\","  +
-        "\"manufacturer\": \"AI on the Edge Device\","  +
-        "\"sw_version\": \"" + version + "\","  +
-        "\"configuration_url\": \"http://" + getPrimaryIPAddress(true) + "\""  +
-    "}"  +
-    "}";
+    if (decimalPrecision.has_value()) {
+        dict.add_item_double("suggested_display_precision", *decimalPrecision);
+    }
 
-    return MQTTPublish(topicFull, payload, qos, true);
+
+    dict.add_item("availability_topic", "~/" + std::string(LWT_TOPIC));
+    dict.add_item("payload_available", LWT_CONNECTED);
+    dict.add_item("payload_not_available", LWT_DISCONNECTED);
+
+    JSON_Array identifiers;
+    identifiers.add_item(maintopic);
+
+    JSON_Object device_dict;
+    device_dict.add_item_reference("identifiers", identifiers);
+    device_dict.add_item("name", maintopic);
+    device_dict.add_item("model", "Meter Digitizer");
+    device_dict.add_item("manufacturer", "AI on the Edge Device");
+    device_dict.add_item("sw_version", version);
+    device_dict.add_item("configuration_url", "http://" + getPrimaryIPAddress(true));
+
+    dict.add_item_reference("device", device_dict);
+
+    return MQTTPublish(topicFull, dict.PrintUnformatted(), qos, true);
 }
 
 bool MQTThomeassistantDiscovery(int qos) {  

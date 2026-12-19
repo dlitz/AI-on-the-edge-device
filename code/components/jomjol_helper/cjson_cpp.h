@@ -60,6 +60,8 @@ public:
     JSON_Array() : JSON(cJSON_CreateArray()) { }
     bool add_item(JSON&& value);
     bool add_item(const std::string & value);
+    bool add_item_bool(bool value);
+    bool add_item_double(double value);
     bool add_item_reference(const JSON & value);
 };
 
@@ -70,6 +72,8 @@ public:
     JSON_Object() : JSON(cJSON_CreateObject()) { }
     bool add_item(const std::string & name, JSON&& value);
     bool add_item(const std::string & name, const std::string & value);
+    bool add_item_bool(const std::string & name, bool value);
+    bool add_item_double(const std::string & name, double value);
     bool add_item_reference(const std::string & name, const JSON & value);
 };
 

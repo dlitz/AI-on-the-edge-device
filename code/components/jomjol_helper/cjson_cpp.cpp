@@ -26,6 +26,14 @@ bool JSON_Array::add_item(const std::string & value) {
     return add_item(JSON_String(value));
 }
 
+bool JSON_Array::add_item_bool(bool value) {
+    return add_item(JSON_Bool(value));
+}
+
+bool JSON_Array::add_item_double(double value) {
+    return add_item(JSON_Number(value));
+}
+
 bool JSON_Array::add_item_reference(const JSON & value) {
     return cJSON_AddItemReferenceToArray(get(), value.get());
 }
@@ -36,6 +44,14 @@ bool JSON_Object::add_item(const std::string & name, JSON&& value) {
 
 bool JSON_Object::add_item(const std::string & name, const std::string & value) {
     return add_item(name.c_str(), JSON_String(value));
+}
+
+bool JSON_Object::add_item_bool(const std::string & name, bool value) {
+    return add_item(name.c_str(), JSON_Bool(value));
+}
+
+bool JSON_Object::add_item_double(const std::string & name, double value) {
+    return add_item(name.c_str(), JSON_Number(value));
 }
 
 bool JSON_Object::add_item_reference(const std::string & name, const JSON & value) {
