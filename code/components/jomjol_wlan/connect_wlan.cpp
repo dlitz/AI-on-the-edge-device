@@ -61,14 +61,6 @@ static int WIFIReconnectCnt = 0;
 esp_netif_t *my_sta;
 
 
-void strinttoip4(const char *ip, int &a, int &b, int &c, int &d) {
-    std::string zw = std::string(ip);
-    std::stringstream s(zw);
-    char ch; //to temporarily store the '.'
-    s >> a >> ch >> b >> ch >> c >> ch >> d;
-}
-
-
 std::string BssidToString(const char* c) {
 	char cBssid[25];
 	sprintf(cBssid, "%02x:%02x:%02x:%02x:%02x:%02x", c[0], c[1], c[2], c[3], c[4], c[5]);
@@ -543,15 +535,13 @@ esp_err_t wifi_init_sta(void)
 		esp_netif_dhcpc_stop(my_sta);	// Stop DHCP service
 
         esp_netif_ip_info_t ip_info;
-        int a, b, c, d;
-        strinttoip4(wlan_config.ipaddress.c_str(), a, b, c, d);
-        IP4_ADDR(&ip_info.ip, a, b, c, d);	// Set static IP address
-
-        strinttoip4(wlan_config.gateway.c_str(), a, b, c, d);
-        IP4_ADDR(&ip_info.gw, a, b, c, d);	// Set gateway
-
-        strinttoip4(wlan_config.netmask.c_str(), a, b, c, d);
-        IP4_ADDR(&ip_info.netmask, a, b, c, d);	// Set netmask
+        retval = StringToIPAddr(wlan_config.ipaddress.c_str(), ip_info.ip);
+        retval |= StringToIPAddr(wlan_config.gateway.c_str(), ip_info.gw);
+        retval |= StringToIPAddr(wlan_config.netmask.c_str(), ip_info.netmask);
+        if (retval != ESP_OK) {
+            LogFile.WriteToFile(ESP_LOG_INFO, TAG, "Could not parse IP address: Error: " + std::to_string(retval) + " " + esp_err_to_name(retval));
+            return retval;
+        }
 
         esp_netif_set_ip_info(my_sta, &ip_info);	// Set static IP configuration
     }
